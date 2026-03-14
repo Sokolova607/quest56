@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>🐱 Котик в классе</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+min-height: 100vh; display: flex; justify-content: center;
+align-items: center; padding: 20px;
+}
+.game-container {
+display: flex; width: 100%; max-width: 1000px;
+height: 80vh; background: #fff; border-radius: 20px;
+overflow: hidden; box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+}
+.sidebar {
+width: 280px; background: linear-gradient(180deg, #2c3e50 0%, #1a252f 100%);
+padding: 25px 15px; display: flex; flex-direction: column; gap: 12px;
+}
+.sidebar h2 {
+color: #fff; text-align: center; margin-bottom: 30px;
+font-size: 1.4rem;
+}
+.btn {
+padding: 16px 20px; border: none; border-radius: 12px;
+font-size: 1rem; font-weight: 600; cursor: pointer;
+transition: all 0.3s ease; text-align: center;
+}
+.btn-task {
+background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+color: white;
+}
+.btn-task:hover:not(:disabled) {
+transform: translateY(-3px);
+box-shadow: 0 10px 25px rgba(102, 126, 234, 0.5);
+}
+.btn-task.completed {
+background: linear-gradient(135deg, #27ae60 0%, #2ecc71 100%);
+cursor: default; transform: none;
+}
+.btn-exit {
+background: linear-gradient(135deg, #ff6b6b 0%, #ee5a24 100%);
+color: white; margin-top: auto;
+}
+.main-area {
+flex: 1; position: relative; background: #ecf0f1;
+display: flex; justify-content: center;
+align-items: center; overflow: hidden;
+}
+.main-image {
+width: 100%; height: 100%; object-fit: cover;
+}
+.status-badge {
+position: absolute; top: 20px; left: 50%;
+transform: translateX(-50%); background: rgba(255,255,255,0.95);
+padding: 12px 30px; border-radius: 30px;
+font-size: 1.1rem; font-weight: 700;
+box-shadow: 0 5px 20px rgba(0,0,0,0.2); z-index: 10;
+}
+.status-pending { color: #e67e22; }
+.status-done { color: #27ae60; }
+.modal {
+display: none; position: fixed; top: 0; left: 0;
+width: 100%; height: 100%; background: rgba(0,0,0,0.9);
+justify-content: center; align-items: center; z-index: 1000;
+}
+.modal-content {
+background: white; border-radius: 20px; width: 95%;
+max-width: 1000px; height: 90vh; overflow: hidden;
+display: flex; flex-direction: column;
+}
+.modal-header {
+padding: 15px 25px; background: linear-gradient(135deg, #2c3e50 0%, #1a252f 100%);
+color: white; display: flex; justify-content: space-between;
+align-items: center;
+}
+.modal-header h3 { font-size: 1.2rem; }
+.modal-close {
+background: none; border: none; color: white;
+font-size: 2rem; cursor: pointer; line-height: 1;
+}
+.modal-close:hover { color: #ff6b6b; }
+.modal-body { flex: 1; padding: 0; background: #000; }
+.modal-body iframe { width: 100%; height: 100%; border: none; }
+.modal-final { text-align: center; padding: 50px; }
+.modal-final h2 { font-size: 2rem; margin-bottom: 20px; color: #2c3e50; }
+.modal-final p { font-size: 1.3rem; color: #555; margin-bottom: 30px; }
+.teacher-avatar { font-size: 5rem; margin-bottom: 20px; display: block; }
+.btn-restart {
+background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+color: white; padding: 15px 50px; border: none;
+border-radius: 15px; font-size: 1.2rem;
+font-weight: 600; cursor: pointer;
+}
+</style>
+</head>
+<body>
+
+<div class="game-container">
+<aside class="sidebar">
+<h2>🐱 Котик в классе</h2>
+<button class="btn btn-task" id="btn-board">
+📋 Поработать у доски<br>
+<small id="board-status">Задание не выполнено</small>
+</button>
+<button class="btn btn-exit" id="btn-exit">🚪 Выйти из класса</button>
+</aside>
+<main class="main-area">
+<div class="status-badge status-pending" id="main-status">⏳ Задание не выполнено</div>
+<img src="https://via.placeholder.com/1200x800/ecf0f1/2c3e50?text=Класс+после+уроков" alt="Класс" class="main-image">
+</main>
+</div>
+
+<!-- МОДАЛКА С ИГРОЙ -->
+<div class="modal" id="game-modal">
+<div class="modal-content">
+<div class="modal-header">
+<h3>📋 Работа у доски</h3>
+<button class="modal-close" id="modal-close">&times;</button>
+</div>
+<div class="modal-body">
+<iframe id="game-frame" src="about:blank"></iframe>
+</div>
+</div>
+</div>
+
+<!-- ФИНАЛЬНОЕ ОКНО -->
+<div class="modal" id="final-modal">
+<div class="modal-content modal-final">
+<span class="teacher-avatar" id="teacher-emoji">👩‍🏫</span>
+<h2>Учительница говорит:</h2>
+<p id="final-message"></p>
+<button class="btn-restart" id="btn-restart">🔄 Начать заново</button>
+</div>
+</div>
+
+<script>
+let boardDone = false;
+
+const btnBoard = document.getElementById('btn-board');
+const boardStatus = document.getElementById('board-status');
+const mainStatus = document.getElementById('main-status');
+const btnExit = document.getElementById('btn-exit');
+const gameModal = document.getElementById('game-modal');
+const finalModal = document.getElementById('final-modal');
+const modalClose = document.getElementById('modal-close');
+const gameFrame = document.getElementById('game-frame');
+const finalMessage = document.getElementById('final-message');
+const teacherEmoji = document.getElementById('teacher-emoji');
+const btnRestart = document.getElementById('btn-restart');
+
+// Открытие игры
+btnBoard.addEventListener('click', () => {
+if (!boardDone) {
+gameFrame.src = 'game1.html';
+gameModal.style.display = 'flex';
+}
+});
+
+// Закрытие модалки
+modalClose.addEventListener('click', () => {
+gameModal.style.display = 'none';
+gameFrame.src = 'about:blank';
+});
+
+gameModal.addEventListener('click', (e) => {
+if (e.target === gameModal) modalClose.click();
+});
+
+// Получение сообщения о победе
+window.addEventListener('message', function(event) {
+if (event.data === 'WON' || (event.data && event.data.type === 'gameWon')) {
+boardDone = true;
+btnBoard.classList.add('completed');
+btnBoard.innerHTML = '✅ Поработать у доски<br><small>Задание выполнено</small>';
+mainStatus.textContent = '✅ Задание выполнено';
+mainStatus.className = 'status-badge status-done';
+setTimeout(() => modalClose.click(), 500);
+}
+});
+
+// Выход из класса
+btnExit.addEventListener('click', () => {
+if (!boardDone) {
+teacherEmoji.textContent = '😤';
+finalMessage.textContent = 'Ты недостаточно поработал! Остаёшься ещё на час, котик!';
+} else {
+teacherEmoji.textContent = '🥰';
+finalMessage.textContent = 'Умничка! Ты отлично справился, можешь идти домой!';
+}
+finalModal.style.display = 'flex';
+});
+
+// Перезапуск
+btnRestart.addEventListener('click', () => location.reload());
+</script>
+
+</body>
+</html>
